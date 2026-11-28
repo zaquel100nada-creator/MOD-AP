@@ -588,6 +588,32 @@ function joinRoom(){
  openRoom(id);
 }
 
+// O criador pode convidar contas já cadastradas diretamente pelo lobby, sem código.
+function openAddPlayer(id){
+ let r=rooms()[id],c=me();
+ if(!r||!c||r.creator!==c.username)return alert('Somente o criador pode adicionar jogadores.');
+ if(r.status!=='waiting'||r.current)return alert('Só é possível adicionar jogadores enquanto a sala está aguardando.');
+ if(r.players.length>=r.size)return alert('A sala está lotada.');
+ const options=Object.entries(users())
+  .filter(([nick])=>!r.players.includes(nick))
+  .sort((a,b)=>String(a[1].profile?.displayName||a[0]).localeCompare(String(b[1].profile?.displayName||b[0])))
+  .map(([nick,v])=>`<option value="${esc(nick)}">${esc(v.profile?.displayName||nick)} (@${esc(nick)})</option>`).join('');
+ if(!options)return alert('Não há outros jogadores cadastrados para adicionar.');
+ openModal(`<div class="eyebrow">LOBBY DIRETO</div><h2>Adicionar jogador</h2><p class="muted">Selecione uma conta cadastrada. O jogador entrará na sala sem precisar digitar o código.</p><div class="field"><label>Jogador cadastrado</label><select id="roomAddPlayer">${options}</select></div><div class="btnrow"><button class="btn" type="button" onclick="addPlayerToRoom('${id}')">ADICIONAR À SALA</button><button class="btn secondary" type="button" onclick="openRoom('${id}')">CANCELAR</button></div>`);
+}
+
+function addPlayerToRoom(id){
+ let all=rooms(),r=all[id],c=me(),nick=$('roomAddPlayer')?.value;
+ if(!r||!c||r.creator!==c.username)return alert('Somente o criador pode adicionar jogadores.');
+ if(r.status!=='waiting'||r.current)return alert('Só é possível adicionar jogadores enquanto a sala está aguardando.');
+ if(r.players.length>=r.size)return alert('A sala está lotada.');
+ if(!nick||!users()[nick])return alert('Selecione um jogador cadastrado.');
+ if(r.players.includes(nick))return alert('Esse jogador já está na sala.');
+ r.players.push(nick);
+ saveRooms(all);
+ openRoom(id);
+}
+
 function renderMyRooms(){
  let c=me(),all=rooms(),list=Object.values(all).filter(r=>r.players.includes(c.username)&&(r.status!=='closed'||(r.mode==='banca'&&!r.bankClosed)));
  $('myRooms').innerHTML=list.length?list.map(r=>`<div class="card" onclick="openRoom('${r.code}')"><div class="eyebrow">SALA ATIVA</div><div class="roomcode">${r.code}</div><div class="muted">X${r.size} · ${r.players.length}/${r.size} jogadores · ${r.mode==='banca'?'BANCA':'NORMAL'}</div><span class="tag">${r.bankClosed?'BANCA ENCERRADA':r.status==='closed'?'SALA ENCERRADA':r.players.length===r.size?'LOBBY COMPLETO':'AGUARDANDO'}</span></div>`).join(''):'<div class="empty">Nenhuma sala ativa.</div>';
@@ -597,7 +623,7 @@ function openRoom(id){
  let r=rooms()[id];if(!r)return;
  let c=me(),creator=r.creator===c.username,full=r.players.length===r.size;
  let roster=r.players.map(n=>{let p=profileFor(n);return `<div class="player">${p.pic?`<img class="avatar" src="${p.pic}" alt="">`:`<div class="avatar"></div>`}<div><b>${esc(p.name)}</b><small>${n===r.creator?'CRIADOR':'JOGADOR'}</small></div></div>`}).join('');
- let body=`<div class="eyebrow">LOBBY COMPARTILHADO</div><h2>Sala ${r.code} <span class="tag">X${r.size}</span> <span class="tag">${r.mode==='banca'?'BANCA':'NORMAL'}</span></h2><p class="muted">${r.status==='closed'?'SALA ENCERRADA':full?'LOBBY COMPLETO':'AGUARDANDO JOGADORES'} · ${r.players.length}/${r.size}</p><div class="resultbox"><b>Código para convidar: <span class="gold">${r.code}</span></b><div class="btnrow"><button class="btn secondary" type="button" onclick="copyCode('${r.code}')">COPIAR CÓDIGO</button></div></div><div class="playerlist">${roster}</div>`;
+ let body=`<div class="eyebrow">LOBBY COMPARTILHADO</div><h2>Sala ${r.code} <span class="tag">X${r.size}</span> <span class="tag">${r.mode==='banca'?'BANCA':'NORMAL'}</span></h2><p class="muted">${r.status==='closed'?'SALA ENCERRADA':full?'LOBBY COMPLETO':'AGUARDANDO JOGADORES'} · ${r.players.length}/${r.size}</p><div class="resultbox"><b>Código para convidar: <span class="gold">${r.code}</span></b><div class="btnrow"><button class="btn secondary" type="button" onclick="copyCode('${r.code}')">COPIAR CÓDIGO</button></div></div><div class="playerlist">${roster}</div>${creator&&r.status==='waiting'&&!r.current&&!full?`<div class="btnrow"><button class="btn" type="button" onclick="openAddPlayer('${id}')">+ ADICIONAR JOGADOR CADASTRADO</button></div>`:''}`;
  if(full&&r.status!=='closed'&&!r.current&&!r.history.length&&creator)body+=`<div class="btnrow"><button class="btn" type="button" onclick="configure('${id}')">CONFIGURAR PRIMEIRA PARTIDA</button></div>`;
  if(r.current)body+=`<div class="resultbox"><div class="eyebrow">AP VIRTUAL CONFIGURADO</div><div class="resultrow"><span>Valor AP</span><b>${money(r.current.ap)}</b></div><div class="resultrow"><span>Taxa</span><b>${money(r.current.fee)}</b></div><div class="resultrow"><span>HOST</span><b>${esc(r.current.host?profileFor(r.current.host).name:'Sem HOST nesta rodada')}</b></div>${creator&&r.status!=='closed'?`<div class="btnrow"><button class="btn" type="button" onclick="recordResult('${id}','WIN')">WIN</button><button class="btn danger" type="button" onclick="recordResult('${id}','NO WIN')">NO WIN</button></div>`:r.status==='closed'?'<p class="muted">Sala encerrada; resultado pendente não pode mais ser registrado.</p>':'<p class="muted">Aguardando o criador registrar o resultado.</p>'}</div>`;
  let bankPanel=r.mode==='banca'?`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">COFRINHO DA BANCA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">WIN adiciona saldo · NO WIN desconta, podendo ficar negativo</p>${r.bankClosed?'<span class="tag">BANCA ENCERRADA</span>':`<div class="muted">${r.status==='closed'?'Sala encerrada · banca ainda aberta':'Banca em andamento'}</div>`}</div>`:'';
