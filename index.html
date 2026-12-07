@@ -142,18 +142,6 @@ textarea{min-height:76px}
 #myRooms .roomcode{font-size:20px!important;margin:4px 0!important}
 #myRooms .eyebrow{font-size:8px!important}
 #myRooms .muted{font-size:10px!important}
-
-/* Histórico de AP compacto com data e horário */
-.history-list{display:flex;flex-direction:column;gap:7px}
-.history-item{padding:8px 10px;margin:0;border:1px solid #30243d;border-radius:8px;background:#0c0a12}
-.history-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;line-height:1.25}
-.history-top>div{display:flex;flex-direction:column;gap:3px}
-.history-top small{font-size:9px;color:#92899f;font-weight:500}
-.history-top strong{font-size:11px;white-space:nowrap}
-.history-bank{font-size:9px;margin-top:4px}
-.history-caption{font-size:9px;color:#8f879b;margin:5px 0 2px}
-.history-player{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid #211a2b;font-size:10px}
-.history-player b{font-size:10px}
 @media(max-width:760px){
  #rankTablePanel{padding:7px!important}
  #rankTablePanel th,#rankTablePanel td{padding:5px 4px!important;font-size:9px!important}
@@ -574,10 +562,9 @@ function distributeCents(total,n,priority){let sign=Math.sign(total),abs=Math.ab
 function code(){let chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s}
 function profileFor(username){let u=users()[username];return {username,name:u?.profile?.displayName||username,pic:safeImg(u?.profile?.avatar||'')}}
 
-function openCreate(){openModal(`<div class="eyebrow">NOVA OPERAÇÃO</div><h2>Criar sala</h2><p class="muted">Primeiro, escolha a quantidade de participantes.</p><div class="cards" style="grid-template-columns:repeat(3,1fr)"><button class="btn" type="button" onclick="chooseRoomMode(2)">X2<br><small>2 jogadores</small></button><button class="btn" type="button" onclick="chooseRoomMode(3)">X3<br><small>3 jogadores</small></button><button class="btn" type="button" onclick="chooseRoomMode(4)">X4<br><small>4 jogadores</small></button></div>`)}
-function chooseRoomMode(size){createRoom(size,'banca')}
+function openCreate(){openModal(`<div class="eyebrow">NOVA OPERAÇÃO</div><h2>Criar sala (BANCA)</h2><p class="muted">Escolha a quantidade de participantes da sala.</p><div class="cards" style="grid-template-columns:repeat(3,1fr)"><button class="btn" type="button" onclick="createRoom(2)">X2<br><small>2 jogadores</small></button><button class="btn" type="button" onclick="createRoom(3)">X3<br><small>3 jogadores</small></button><button class="btn" type="button" onclick="createRoom(4)">X4<br><small>4 jogadores</small></button></div>`)}
 
-function createRoom(size,mode='normal'){
+function createRoom(size,mode='banca'){
  let all=rooms(),id;
  do{id=code()}while(all[id]);
  let c=me();
@@ -628,44 +615,45 @@ function addPlayerToRoom(id){
 
 function renderMyRooms(){
  let c=me(),all=rooms(),list=Object.values(all).filter(r=>r.players.includes(c.username)&&(r.status!=='closed'||(r.mode==='banca'&&!r.bankClosed)));
- $('myRooms').innerHTML=list.length?list.map(r=>`<div class="card" onclick="openRoom('${r.code}')"><div class="eyebrow">SALA ATIVA</div><div class="roomcode">${r.code}</div><div class="muted">X${r.size} · ${r.players.length}/${r.size} jogadores · ${r.mode==='banca'?'BANCA':'NORMAL'}</div><span class="tag">${r.bankClosed?'BANCA ENCERRADA':r.status==='closed'?'SALA ENCERRADA':r.players.length===r.size?'LOBBY COMPLETO':'AGUARDANDO'}</span></div>`).join(''):'<div class="empty">Nenhuma sala ativa.</div>';
+ $('myRooms').innerHTML=list.length?list.map(r=>`<div class="card" onclick="openRoom('${r.code}')"><div class="eyebrow">SALA ATIVA</div><div class="roomcode">${r.code}</div><div class="muted">X${r.size} · ${r.players.length}/${r.size} jogadores · BANCA</div><span class="tag">${r.bankClosed?'BANCA ENCERRADA':r.status==='closed'?'SALA ENCERRADA':r.players.length===r.size?'LOBBY COMPLETO':'AGUARDANDO'}</span></div>`).join(''):'<div class="empty">Nenhuma sala ativa.</div>';
 }
 
 function openRoom(id){
  let r=rooms()[id];if(!r)return;
  let c=me(),creator=r.creator===c.username,full=r.players.length===r.size;
  let roster=r.players.map(n=>{let p=profileFor(n);return `<div class="player">${p.pic?`<img class="avatar" src="${p.pic}" alt="">`:`<div class="avatar"></div>`}<div><b>${esc(p.name)}</b><small>${n===r.creator?'CRIADOR':'JOGADOR'}</small></div></div>`}).join('');
- let body=`<div class="eyebrow">LOBBY COMPARTILHADO</div><h2>Sala ${r.code} <span class="tag">X${r.size}</span> <span class="tag">${r.mode==='banca'?'BANCA':'NORMAL'}</span></h2><p class="muted">${r.status==='closed'?'SALA ENCERRADA':full?'LOBBY COMPLETO':'AGUARDANDO JOGADORES'} · ${r.players.length}/${r.size}</p><div class="resultbox"><b>Código para convidar: <span class="gold">${r.code}</span></b><div class="btnrow"><button class="btn secondary" type="button" onclick="copyCode('${r.code}')">COPIAR CÓDIGO</button></div></div><div class="playerlist">${roster}</div>${creator&&r.status==='waiting'&&!r.current&&!full?`<div class="btnrow"><button class="btn" type="button" onclick="openAddPlayer('${id}')">+ ADICIONAR JOGADOR CADASTRADO</button></div>`:''}`;
+ let body=`<div class="eyebrow">LOBBY COMPARTILHADO</div><h2>Sala ${r.code} <span class="tag">X${r.size}</span> <span class="tag">BANCA</span></h2><p class="muted">${r.status==='closed'?'SALA ENCERRADA':full?'LOBBY COMPLETO':'AGUARDANDO JOGADORES'} · ${r.players.length}/${r.size}</p><div class="resultbox"><b>Código para convidar: <span class="gold">${r.code}</span></b><div class="btnrow"><button class="btn secondary" type="button" onclick="copyCode('${r.code}')">COPIAR CÓDIGO</button></div></div><div class="playerlist">${roster}</div>${creator&&r.status==='waiting'&&!r.current&&!full?`<div class="btnrow"><button class="btn" type="button" onclick="openAddPlayer('${id}')">+ ADICIONAR JOGADOR CADASTRADO</button></div>`:''}`;
  if(full&&r.status!=='closed'&&!r.current&&!r.history.length&&creator)body+=`<div class="btnrow"><button class="btn" type="button" onclick="configure('${id}')">CONFIGURAR PRIMEIRA PARTIDA</button></div>`;
  if(r.current)body+=`<div class="resultbox"><div class="eyebrow">AP VIRTUAL CONFIGURADO</div><div class="resultrow"><span>Valor AP</span><b>${money(r.current.ap)}</b></div><div class="resultrow"><span>Taxa</span><b>${money(r.current.fee)}</b></div><div class="resultrow"><span>HOST</span><b>${esc(r.current.host?profileFor(r.current.host).name:'Sem HOST nesta rodada')}</b></div>${creator&&r.status!=='closed'?`<div class="btnrow"><button class="btn" type="button" onclick="recordResult('${id}','WIN')">WIN</button><button class="btn danger" type="button" onclick="recordResult('${id}','NO WIN')">NO WIN</button></div>`:r.status==='closed'?'<p class="muted">Sala encerrada; resultado pendente não pode mais ser registrado.</p>':'<p class="muted">Aguardando o criador registrar o resultado.</p>'}</div>`;
- let bankPanel=r.mode==='banca'?`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">COFRINHO DA BANCA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">WIN adiciona saldo · NO WIN desconta, podendo ficar negativo</p>${r.bankClosed?'<span class="tag">BANCA ENCERRADA</span>':`<div class="muted">${r.status==='closed'?'Sala encerrada · banca ainda aberta':'Banca em andamento'}</div>`}</div>`:'';
+ let bankPanel=true?`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">COFRINHO DA BANCA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">WIN adiciona saldo · NO WIN desconta, podendo ficar negativo</p>${r.bankClosed?'<span class="tag">BANCA ENCERRADA</span>':`<div class="muted">${r.status==='closed'?'Sala encerrada · banca ainda aberta':'Banca em andamento'}</div>`}</div>`:'';
  body+=bankPanel;
  let individual=r.players.map((name)=>{let profit=0,loss=0;(r.history||[]).forEach(h=>{let j=(h.players||[]).indexOf(name),v=j>=0?Number((h.shares||[])[j]||0):0;if(v>0)profit+=v;if(v<0)loss+=Math.abs(v)});return `<div class="resultrow"><span><b>${esc(profileFor(name).name)}</b><small>Lucro individual: <b class="green">${money(profit)}</b><br>Prejuízo individual: <b class="red">${money(loss)}</b></small></span><b class="${profit-loss>=0?'green':'red'}">${money(profit-loss)}</b></div>`}).join('');
- let hist=(r.history||[]).map((h,i)=>{let per=(h.players||[]).map((name,j)=>{let val=Number((h.shares||[])[j]||0);return `<div class="history-player"><span>${esc(profileFor(name).name)}</span><b class="${val>=0?'green':'red'}">${val>=0?'+':''}${money(val)}</b></div>`}).join('');let bankInfo=h.mode==='banca'?`<div class="history-bank muted">Movimento da banca: <b class="${Number(h.bankDelta||0)>=0?'green':'red'}">${Number(h.bankDelta||0)>=0?'+':''}${money(h.bankDelta||0)}</b>${h.bankSettlement?' · divisão final':''}</div>`:'';let stamp=new Date(Number(h.date)||Date.now()).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});return `<article class="history-item"><div class="history-top"><div><b>#${i+1} · ${esc(h.result)}</b><small>${stamp}</small></div><strong class="${h.result==='NO WIN'?'red':'green'}">${money(h.total)}</strong></div>${bankInfo}<div class="history-caption">Resultado individual</div>${per}</article>`}).join('')||'<p class="muted">Nenhuma partida registrada.</p>';
- body+=`<h3>Lucro e prejuízo individual acumulados</h3><div class="resultbox">${individual||'<p class="muted">Nenhum jogador.</p>'}</div><h3>Histórico da sala</h3><div class="resultbox history-list">${hist}</div>`;
+ let hist=(r.history||[]).map((h,i)=>{let per=(h.players||[]).map((name,j)=>{let val=Number((h.shares||[])[j]||0);return `<div class="resultrow"><span>${esc(profileFor(name).name)}</span><b class="${val>=0?'green':'red'}">${val>=0?'+':''}${money(val)}</b></div>`}).join('');let bankInfo=h.mode==='banca'?`<div class="muted" style="font-size:12px;margin:4px 0">Movimento da banca: <b class="${Number(h.bankDelta||0)>=0?'green':'red'}">${Number(h.bankDelta||0)>=0?'+':''}${money(h.bankDelta||0)}</b>${h.bankSettlement?' · divisão final':''}</div>`:'';return `<div class="resultrow"><span>#${i+1} · ${h.result}</span><b class="${h.result==='NO WIN'?'red':'green'}">${h.result==='NO WIN'?'-': '+'}${money(h.total)}</b></div>${bankInfo}<div class="muted" style="font-size:12px;margin:4px 0 10px">Resultado individual de cada jogador:</div>${per}<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">`}).join('')||'<p class="muted">Nenhuma partida registrada.</p>';
+ body+=`<h3>Lucro e prejuízo individual acumulados</h3><div class="resultbox">${individual||'<p class="muted">Nenhum jogador.</p>'}</div><h3>Histórico da sala</h3><div class="resultbox">${hist}</div>`;
  if(r.status!=='closed'&&creator){if(!r.current&&r.history.length)body+=`<div class="btnrow"><button class="btn" type="button" onclick="configure('${id}')">INICIAR NOVA RODADA</button></div>`;body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeRoom('${id}')">ENCERRAR SALA</button></div>`}
- if(r.mode==='banca'&&!r.bankClosed&&creator&&r.status==='closed')body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeBank('${id}')">ENCERRAR BANCA E DIVIDIR SALDO</button></div>`;
+ if(!r.bankClosed&&creator&&r.status==='closed')body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeBank('${id}')">ENCERRAR BANCA E DIVIDIR SALDO</button></div>`;
  if(r.status==='closed')body+='<p class="gold">Sala encerrada. O histórico foi preservado.</p>';
  openModal(body);
 }
 
 function configure(id){
- let r=rooms()[id],creator=r.creator===me().username,first=!r.history.length;
+ let r=rooms()[id],creator=r.creator===me().username,needsHost=!(r.history||[]).some(h=>h.result==='WIN');
  if(!creator||r.status==='closed'||r.current||r.players.length!==r.size)return alert('Somente o criador pode configurar uma sala completa.');
  let opts=r.players.map(n=>`<option value="${esc(n)}" ${r.lastHost===n?'selected':''}>${esc(profileFor(n).name)}</option>`).join('');
- openModal(`<div class="eyebrow">MATCH SETUP</div><h2>Configurar AP virtual</h2><p class="muted">Os pontos são apenas demonstrativos, sem dinheiro ou pagamentos reais.</p><div class="formgrid"><div class="field"><label>Valor do AP (pontos)</label><input id="apValue" inputmode="decimal" placeholder="Ex.: 150,00" value="${r.lastAp!=null?(r.lastAp/100).toFixed(2).replace('.',','):''}"></div><div class="field"><label>Taxa (pontos)</label><input id="apFee" inputmode="decimal" placeholder="Ex.: 1,00" value="${r.lastFee!=null?(r.lastFee/100).toFixed(2).replace('.',','):''}"></div>${first?`<div class="field" style="grid-column:1/-1"><label>HOST (somente na primeira rodada)</label><select id="apHost">${opts}</select></div>`:'<div class="field" style="grid-column:1/-1"><label>HOST</label><input disabled value="Não existe HOST após a primeira rodada"></div>'}</div><div class="btnrow"><button class="btn" type="button" onclick="confirmSetup('${id}')">REVISAR CONFIGURAÇÃO</button></div>`);
+ openModal(`<div class="eyebrow">MATCH SETUP</div><h2>Configurar AP (BANCA)</h2><p class="muted">Os pontos são apenas demonstrativos, sem dinheiro ou pagamentos reais.</p><div class="formgrid"><div class="field"><label>Valor do AP (pontos)</label><input id="apValue" inputmode="decimal" placeholder="Ex.: 150,00" value="${r.lastAp!=null?(r.lastAp/100).toFixed(2).replace('.',','):''}"></div><div class="field"><label>Juros / Taxa (pontos)</label><input id="apFee" inputmode="decimal" placeholder="Ex.: 1,00" value="${r.lastFee!=null?(r.lastFee/100).toFixed(2).replace('.',','):''}"></div>${needsHost?`<div class="field" style="grid-column:1/-1"><label>HOST (descontado apenas na 1ª partida WIN)</label><select id="apHost">${opts}</select></div>`:'<div class="field" style="grid-column:1/-1"><label>HOST</label><input disabled value="HOST já descontado na 1ª partida WIN"></div>'}</div><div class="btnrow"><button class="btn" type="button" onclick="confirmSetup('${id}')">REVISAR CONFIGURAÇÃO</button></div>`);
 }
 
 function confirmSetup(id){
  let ap=parseCents($('apValue').value),fee=parseCents($('apFee').value),r=rooms()[id];
  if(!Number.isSafeInteger(ap)||!Number.isSafeInteger(fee))return alert('Informe valores válidos.');
- let host=r.history.length===0?$('apHost').value:null;
- openModal(`<div class="eyebrow">CONFIRMAÇÃO</div><h2>Revisar partida</h2><div class="resultbox"><div class="resultrow"><span>Modalidade</span><b>X${r.size}</b></div><div class="resultrow"><span>Valor AP</span><b>${money(ap)}</b></div><div class="resultrow"><span>Taxa</span><b>${money(fee)}</b></div><div class="resultrow"><span>HOST</span><b>${host?esc(profileFor(host).name):'Não existe após a primeira rodada'}</b></div></div><div class="btnrow"><button class="btn" type="button" onclick="startMatch('${id}',${ap},${fee},'${esc(host||'')}')" >CONFIRMAR E INICIAR</button><button class="btn secondary" type="button" onclick="configure('${id}')">VOLTAR</button></div>`);
+ let needsHost=!(r.history||[]).some(h=>h.result==='WIN');
+ let host=needsHost?$('apHost').value:null;
+ openModal(`<div class="eyebrow">CONFIRMAÇÃO</div><h2>Revisar partida</h2><div class="resultbox"><div class="resultrow"><span>Modalidade</span><b>X${r.size} · BANCA</b></div><div class="resultrow"><span>Valor AP</span><b>${money(ap)}</b></div><div class="resultrow"><span>Juros / Taxa</span><b>${money(fee)}</b></div><div class="resultrow"><span>HOST</span><b>${host?esc(profileFor(host).name):'Não se aplica (1ª WIN já ocorreu)'}</b></div></div><div class="btnrow"><button class="btn" type="button" onclick="startMatch('${id}',${ap},${fee},'${esc(host||'')}')" >CONFIRMAR E INICIAR</button><button class="btn secondary" type="button" onclick="configure('${id}')">VOLTAR</button></div>`);
 }
 
 function startMatch(id,ap,fee,host){
- let all=rooms(),r=all[id];
- if(!r||r.creator!==me().username||r.current||r.status==='closed'||r.players.length!==r.size||(!r.history.length&&!host)||(r.history.length&&host))return alert('Não foi possível iniciar esta rodada.');
+ let all=rooms(),r=all[id],needsHost=!(r?.history||[]).some(h=>h.result==='WIN');
+ if(!r||r.creator!==me().username||r.current||r.status==='closed'||r.players.length!==r.size||(needsHost&&!host)||(!needsHost&&host))return alert('Não foi possível iniciar esta rodada.');
  r.current={ap,fee,host:host||null};r.lastAp=ap;r.lastFee=fee;r.lastHost=host||null;
  saveRooms(all);openRoom(id);
 }
@@ -758,38 +746,35 @@ async function recordResult(id,result){
  let all=rooms(),r=all[id];
  if(!r||r.creator!==me().username||!r.current||r.status==='closed')return;
  let c=r.current,n=r.players.length,first=!r.history.length,hi=Math.max(0,r.players.indexOf(c.host)),shares,total,bankDelta=0;
- if(r.mode==='banca'){
-  const previousBalance=Number(r.bankBalance||0);
-  if(result==='WIN'){
-   // Primeira partida: AP x 2 - taxa - AP pago pelo HOST.
-   // Da segunda partida em diante: saldo da banca + AP - taxa.
-   total=first
-    ? (c.ap*2)-c.fee-(c.host?c.ap:0)
-    : previousBalance+c.ap-c.fee;
-   shares=distributeCents(total,n,hi);
-   bankDelta=total-previousBalance;
-   // Após o WIN, o saldo calculado é distribuído aos jogadores.
-   r.bankBalance=0;
+ shares=Array(n).fill(0);
+ const hadPreviousWin=(r.history||[]).some(h=>h.result==='WIN');
+ if(result==='WIN'){
+  if(!hadPreviousWin){
+   // 1ª PARTIDA WIN: (VALOR DO AP * 2) - JUROS - VALOR DO HOST (HOST = VALOR DO AP)
+   const hostVal=c.ap;
+   bankDelta=(2*c.ap)-c.fee-hostVal;
+   if(c.host)shares[hi]=hostVal;
+   total=bankDelta;
   }else{
-   total=previousBalance-c.ap-c.fee;
-   shares=Array(n).fill(0);
-   bankDelta=total-previousBalance;
-   r.bankBalance=total;
+   // 2ª+ PARTIDA WIN: SALDO + VALOR DO AP - JUROS
+   bankDelta=c.ap-c.fee;
+   total=bankDelta;
   }
- }else if(result==='WIN'){
-  let gross=2*c.ap-c.fee;
-  if(first&&c.host){let remainder=gross-c.ap,each=Math.round(remainder/n);shares=Array(n).fill(each);shares[hi]+=c.ap;total=shares.reduce((a,b)=>a+b,0);}
-  else{total=gross;shares=distributeCents(total,n,0);}
- }else{total=-(c.ap+c.fee);shares=distributeCents(total,n,hi);}
+ }else{
+  // PARTIDAS NO WIN: SALDO - VALOR DO AP - JUROS
+  bankDelta=-(c.ap+c.fee);
+  total=bankDelta;
+ }
+ r.bankBalance=Number(r.bankBalance||0)+bankDelta;
  const roundNum=(r.history||[]).length+1;
  const archiveId=`${id}_${roundNum}`;
- const match={roomId:id,round:roundNum,result,total,ap:c.ap,fee:c.fee,host:first?c.host:null,players:[...r.players],shares,date:Date.now(),...(r.mode==='banca'?{mode:'banca',bankDelta,bankBalance:r.bankBalance}: {})};
+ const match={roomId:id,round:roundNum,result,total,ap:c.ap,fee:c.fee,host:!hadPreviousWin?c.host:null,players:[...r.players],shares,date:Date.now(),...(r.mode==='banca'?{mode:'banca',bankDelta,bankBalance:r.bankBalance}: {})};
 
  _apResultsCache=_apResultsCache||{};
  _apResultsCache[archiveId]=match;
 
  r.history=r.history||[];
- r.history.push({result,total,ap:c.ap,fee:c.fee,host:first?c.host:null,players:[...r.players],shares,date:match.date,...(r.mode==='banca'?{mode:'banca',bankDelta,bankBalance:r.bankBalance}: {})});
+ r.history.push({result,total,ap:c.ap,fee:c.fee,host:!hadPreviousWin?c.host:null,players:[...r.players],shares,date:match.date,...(r.mode==='banca'?{mode:'banca',bankDelta,bankBalance:r.bankBalance}: {})});
  r.current=null;
 
  _roomsCache[id]=r;
@@ -1153,4 +1138,4 @@ window.init?.();
 window.addEventListener("DOMContentLoaded",()=>{});
 </script>
 </body>
-</html>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </html>
