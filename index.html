@@ -128,6 +128,24 @@ textarea{min-height:76px}
 @media(max-width:380px){.role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .bank-box{position:relative;overflow:hidden}.bank-icon{width:48px;height:48px;color:#d7a5ff;margin-bottom:8px}.bank-icon svg{width:100%;height:100%}.bank-total{font-size:28px;font-weight:800;color:#e2baff;letter-spacing:.4px;margin:5px 0}
+/* Histórico compacto e menu de divisão individual */
+.hist-box{max-height:240px;overflow-y:auto;padding:10px 12px}
+.hist-item{padding:6px 0;border-bottom:1px solid #241d31}
+.hist-item:last-child{border-bottom:0;padding-bottom:0}
+.hist-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.hist-meta{font-size:11px;color:var(--muted);margin-top:2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.indiv-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.indiv-card{background:#100d18;border:1px solid #352748;border-radius:11px;padding:11px 12px;transition:.16s}
+.indiv-card:hover{border-color:#b66cff;background:#171224}
+.indiv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.indiv-user{display:flex;align-items:center;gap:9px;min-width:0}
+.indiv-user b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.indiv-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.indiv-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#0a0810;border:1px solid #261d34;border-radius:8px;padding:7px}
+.indiv-stat{display:flex;flex-direction:column;gap:1px}
+.indiv-stat small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.indiv-stat b{font-size:11px}
+@media(max-width:520px){.indiv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Ranking compacto */
 .rank-toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}.rank-toolbar .btn{padding:8px 12px}.rank-toolbar .active-rank{border-color:#c56cff;color:#e2baff;background:#28183a}
 #rankTablePanel{padding:9px!important;margin-top:9px!important}
@@ -557,6 +575,12 @@ async function logout(){
 }
 
 function money(c){return (Number(c||0)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' pts'}
+function formatDateTime(ts){
+ if(!ts)return 'Data não registrada';
+ const d=new Date(Number(ts));
+ if(Number.isNaN(d.getTime()))return 'Data não registrada';
+ return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
 function parseCents(v){let s=String(v).trim().replace(/\s/g,'');if(!s)return NaN;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');let n=Number(s);return Number.isFinite(n)&&n>=0?Math.round(n*100):NaN}
 function distributeCents(total,n,priority){let sign=Math.sign(total),abs=Math.abs(total),base=Math.floor(abs/n),rem=abs%n,a=Array(n).fill(base*sign);for(let i=0;i<rem;i++)a[(priority+i)%n]+=sign;return a}
 function code(){let chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s}
@@ -627,13 +651,84 @@ function openRoom(id){
  if(r.current)body+=`<div class="resultbox"><div class="eyebrow">AP VIRTUAL CONFIGURADO</div><div class="resultrow"><span>Valor AP</span><b>${money(r.current.ap)}</b></div><div class="resultrow"><span>Taxa</span><b>${money(r.current.fee)}</b></div><div class="resultrow"><span>HOST</span><b>${esc(r.current.host?profileFor(r.current.host).name:'Sem HOST nesta rodada')}</b></div>${creator&&r.status!=='closed'?`<div class="btnrow"><button class="btn" type="button" onclick="recordResult('${id}','WIN')">WIN</button><button class="btn danger" type="button" onclick="recordResult('${id}','NO WIN')">NO WIN</button></div>`:r.status==='closed'?'<p class="muted">Sala encerrada; resultado pendente não pode mais ser registrado.</p>':'<p class="muted">Aguardando o criador registrar o resultado.</p>'}</div>`;
  let bankPanel=true?`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">COFRINHO DA BANCA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">WIN adiciona saldo · NO WIN desconta, podendo ficar negativo</p>${r.bankClosed?'<span class="tag">BANCA ENCERRADA</span>':`<div class="muted">${r.status==='closed'?'Sala encerrada · banca ainda aberta':'Banca em andamento'}</div>`}</div>`:'';
  body+=bankPanel;
- let individual=r.players.map((name)=>{let profit=0,loss=0;(r.history||[]).forEach(h=>{let j=(h.players||[]).indexOf(name),v=j>=0?Number((h.shares||[])[j]||0):0;if(v>0)profit+=v;if(v<0)loss+=Math.abs(v)});return `<div class="resultrow"><span><b>${esc(profileFor(name).name)}</b><small>Lucro individual: <b class="green">${money(profit)}</b><br>Prejuízo individual: <b class="red">${money(loss)}</b></small></span><b class="${profit-loss>=0?'green':'red'}">${money(profit-loss)}</b></div>`}).join('');
- let hist=(r.history||[]).map((h,i)=>{let per=(h.players||[]).map((name,j)=>{let val=Number((h.shares||[])[j]||0);return `<div class="resultrow"><span>${esc(profileFor(name).name)}</span><b class="${val>=0?'green':'red'}">${val>=0?'+':''}${money(val)}</b></div>`}).join('');let bankInfo=h.mode==='banca'?`<div class="muted" style="font-size:12px;margin:4px 0">Movimento da banca: <b class="${Number(h.bankDelta||0)>=0?'green':'red'}">${Number(h.bankDelta||0)>=0?'+':''}${money(h.bankDelta||0)}</b>${h.bankSettlement?' · divisão final':''}</div>`:'';return `<div class="resultrow"><span>#${i+1} · ${h.result}</span><b class="${h.result==='NO WIN'?'red':'green'}">${h.result==='NO WIN'?'-': '+'}${money(h.total)}</b></div>${bankInfo}<div class="muted" style="font-size:12px;margin:4px 0 10px">Resultado individual de cada jogador:</div>${per}<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">`}).join('')||'<p class="muted">Nenhuma partida registrada.</p>';
- body+=`<h3>Lucro e prejuízo individual acumulados</h3><div class="resultbox">${individual||'<p class="muted">Nenhum jogador.</p>'}</div><h3>Histórico da sala</h3><div class="resultbox">${hist}</div>`;
+ const roomPlayers=[...new Set([...(r.players||[]),...(r.history||[]).flatMap(h=>h.players||[])])];
+ let hist=(r.history||[]).map((h,i)=>{
+  const dt=formatDateTime(h.date);
+  const delta=h.bankDelta!==undefined?Number(h.bankDelta):Number(h.total||0);
+  const isNeg=h.result==='NO WIN'||delta<0;
+  const hostNote=h.host?` · HOST: <b>${esc(profileFor(h.host).name)}</b>`:'';
+  const settNote=h.bankSettlement?' · Divisão final da banca':'';
+  return `<div class="hist-item"><div class="hist-top"><span><b>#${i+1} · ${esc(h.result)}</b> <span class="muted" style="font-size:11px">· ${dt}</span></span><b class="${isNeg?'red':'green'}">${delta>=0?'+':''}${money(delta)}</b></div><div class="hist-meta"><span>AP: ${money(h.ap||0)}</span><span>· Taxa: ${money(h.fee||0)}</span>${hostNote}${settNote}</div></div>`;
+ }).join('')||'<p class="muted" style="margin:0">Nenhuma partida registrada.</p>';
+ body+=`<div class="btnrow" style="margin-top:14px"><button class="btn secondary full" type="button" onclick="openIndividualMenu('${id}')">DIVISÃO INDIVIDUAL DA SALA</button></div><h3>Histórico da sala (${(r.history||[]).length})</h3><div class="resultbox hist-box">${hist}</div>`;
  if(r.status!=='closed'&&creator){if(!r.current&&r.history.length)body+=`<div class="btnrow"><button class="btn" type="button" onclick="configure('${id}')">INICIAR NOVA RODADA</button></div>`;body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeRoom('${id}')">ENCERRAR SALA</button></div>`}
  if(!r.bankClosed&&creator&&r.status==='closed')body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeBank('${id}')">ENCERRAR BANCA E DIVIDIR SALDO</button></div>`;
  if(r.status==='closed')body+='<p class="gold">Sala encerrada. O histórico foi preservado.</p>';
  openModal(body);
+}
+
+function calcRoomPlayerBreakdown(r,name){
+ let profit=0,loss=0,totalWinVal=0,totalNoWinVal=0,wasHost=false;
+ (r.history||[]).forEach(h=>{
+  if(h.host===name)wasHost=true;
+  const players=h.players||[];
+  const idx=players.indexOf(name);
+  if(idx<0)return;
+  const share=Number((h.shares||[])[idx]||0);
+  if(share>0)profit+=share;
+  if(share<0)loss+=Math.abs(share);
+  if(h.result==='WIN'){
+   if(h.mode==='banca'){
+    // No modo banca, o saldo da partida vai para o cofrinho (e o HOST recebe o valor do AP na 1ª WIN)
+    totalWinVal+=Number(h.bankDelta||0)+share;
+   }else{
+    totalWinVal+=share;
+   }
+  }else if(h.result==='NO WIN'){
+   if(h.mode==='banca'){
+    totalNoWinVal+=Math.abs(Number(h.bankDelta||h.total||0));
+   }else{
+    totalNoWinVal+=Math.abs(share);
+   }
+  }
+ });
+ return {profit,loss,net:profit-loss,totalWinVal,totalNoWinVal,isCreator:r.creator===name,wasHost};
+}
+
+function openIndividualMenu(id){
+ let r=rooms()[id];if(!r)return;
+ const allNames=[...new Set([...(r.players||[]),...(r.history||[]).flatMap(h=>h.players||[])])];
+ const cards=allNames.map(name=>{
+  const p=profileFor(name);
+  const st=calcRoomPlayerBreakdown(r,name);
+  const roleBadges=[
+   st.isCreator?'<span class="tag">CRIADOR DA SALA</span>':'<span class="tag">JOGADOR</span>',
+   st.wasHost?'<span class="tag" style="border-color:#63f5bd;color:#63f5bd">HOST</span>':''
+  ].filter(Boolean).join('');
+  return `<div class="indiv-card">
+   <div class="indiv-head">
+    <div class="indiv-user">
+     ${p.pic?`<img class="avatar" src="${p.pic}" alt="">`:`<div class="avatar"></div>`}
+     <div style="min-width:0">
+      <b>${esc(p.name)}</b>
+      <div class="indiv-badges">${roleBadges}</div>
+     </div>
+    </div>
+    <div style="text-align:right">
+     <small class="muted" style="font-size:10px;display:block">SALDO INDIVIDUAL</small>
+     <b class="${st.net>=0?'green':'red'}" style="font-size:13px">${st.net>=0?'+':''}${money(st.net)}</b>
+    </div>
+   </div>
+   <div class="indiv-stats">
+    <div class="indiv-stat"><small>Lucro</small><b class="green">+${money(st.profit)}</b></div>
+    <div class="indiv-stat"><small>Prejuízo</small><b class="red">-${money(st.loss)}</b></div>
+    <div class="indiv-stat"><small>Total WIN</small><b class="green">${money(st.totalWinVal)}</b></div>
+    <div class="indiv-stat"><small>Total NO WIN</small><b class="red">-${money(st.totalNoWinVal)}</b></div>
+   </div>
+  </div>`;
+ }).join('')||'<p class="muted">Nenhum jogador encontrado nesta sala.</p>';
+
+ openModal(`<div class="eyebrow">DETALHAMENTO DA SALA ${esc(r.code)}</div><h2>Divisão individual</h2><p class="muted">Visão completa de cada participante, cargos e totais acumulados nas partidas.</p><div class="indiv-grid">${cards}</div><div class="btnrow"><button class="btn secondary full" type="button" onclick="openRoom('${id}')">VOLTAR PARA A SALA</button></div>`);
 }
 
 function configure(id){
@@ -1138,4 +1233,4 @@ window.init?.();
 window.addEventListener("DOMContentLoaded",()=>{});
 </script>
 </body>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </html>
+   </html>
