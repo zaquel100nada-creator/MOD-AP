@@ -142,6 +142,18 @@ textarea{min-height:76px}
 #myRooms .roomcode{font-size:20px!important;margin:4px 0!important}
 #myRooms .eyebrow{font-size:8px!important}
 #myRooms .muted{font-size:10px!important}
+
+/* Histórico de AP compacto com data e horário */
+.history-list{display:flex;flex-direction:column;gap:7px}
+.history-item{padding:8px 10px;margin:0;border:1px solid #30243d;border-radius:8px;background:#0c0a12}
+.history-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;line-height:1.25}
+.history-top>div{display:flex;flex-direction:column;gap:3px}
+.history-top small{font-size:9px;color:#92899f;font-weight:500}
+.history-top strong{font-size:11px;white-space:nowrap}
+.history-bank{font-size:9px;margin-top:4px}
+.history-caption{font-size:9px;color:#8f879b;margin:5px 0 2px}
+.history-player{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid #211a2b;font-size:10px}
+.history-player b{font-size:10px}
 @media(max-width:760px){
  #rankTablePanel{padding:7px!important}
  #rankTablePanel th,#rankTablePanel td{padding:5px 4px!important;font-size:9px!important}
@@ -563,7 +575,7 @@ function code(){let chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(let i=0;i<
 function profileFor(username){let u=users()[username];return {username,name:u?.profile?.displayName||username,pic:safeImg(u?.profile?.avatar||'')}}
 
 function openCreate(){openModal(`<div class="eyebrow">NOVA OPERAÇÃO</div><h2>Criar sala</h2><p class="muted">Primeiro, escolha a quantidade de participantes.</p><div class="cards" style="grid-template-columns:repeat(3,1fr)"><button class="btn" type="button" onclick="chooseRoomMode(2)">X2<br><small>2 jogadores</small></button><button class="btn" type="button" onclick="chooseRoomMode(3)">X3<br><small>3 jogadores</small></button><button class="btn" type="button" onclick="chooseRoomMode(4)">X4<br><small>4 jogadores</small></button></div>`)}
-function chooseRoomMode(size){openModal(`<div class="eyebrow">FORMATO DA SALA</div><h2>X${size}</h2><p class="muted">Escolha como os resultados serão calculados.</p><div class="btnrow"><button class="btn" onclick="createRoom(${size},'normal')">NORMAL<br><small>Divisão após cada partida</small></button><button class="btn" onclick="createRoom(${size},'banca')">BANCA<br><small>Acumular no cofrinho</small></button></div>`)}
+function chooseRoomMode(size){createRoom(size,'banca')}
 
 function createRoom(size,mode='normal'){
  let all=rooms(),id;
@@ -629,8 +641,8 @@ function openRoom(id){
  let bankPanel=r.mode==='banca'?`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">COFRINHO DA BANCA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">WIN adiciona saldo · NO WIN desconta, podendo ficar negativo</p>${r.bankClosed?'<span class="tag">BANCA ENCERRADA</span>':`<div class="muted">${r.status==='closed'?'Sala encerrada · banca ainda aberta':'Banca em andamento'}</div>`}</div>`:'';
  body+=bankPanel;
  let individual=r.players.map((name)=>{let profit=0,loss=0;(r.history||[]).forEach(h=>{let j=(h.players||[]).indexOf(name),v=j>=0?Number((h.shares||[])[j]||0):0;if(v>0)profit+=v;if(v<0)loss+=Math.abs(v)});return `<div class="resultrow"><span><b>${esc(profileFor(name).name)}</b><small>Lucro individual: <b class="green">${money(profit)}</b><br>Prejuízo individual: <b class="red">${money(loss)}</b></small></span><b class="${profit-loss>=0?'green':'red'}">${money(profit-loss)}</b></div>`}).join('');
- let hist=(r.history||[]).map((h,i)=>{let per=(h.players||[]).map((name,j)=>{let val=Number((h.shares||[])[j]||0);return `<div class="resultrow"><span>${esc(profileFor(name).name)}</span><b class="${val>=0?'green':'red'}">${val>=0?'+':''}${money(val)}</b></div>`}).join('');let bankInfo=h.mode==='banca'?`<div class="muted" style="font-size:12px;margin:4px 0">Movimento da banca: <b class="${Number(h.bankDelta||0)>=0?'green':'red'}">${Number(h.bankDelta||0)>=0?'+':''}${money(h.bankDelta||0)}</b>${h.bankSettlement?' · divisão final':''}</div>`:'';return `<div class="resultrow"><span>#${i+1} · ${h.result}</span><b class="${h.result==='NO WIN'?'red':'green'}">${h.result==='NO WIN'?'-': '+'}${money(h.total)}</b></div>${bankInfo}<div class="muted" style="font-size:12px;margin:4px 0 10px">Resultado individual de cada jogador:</div>${per}<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">`}).join('')||'<p class="muted">Nenhuma partida registrada.</p>';
- body+=`<h3>Lucro e prejuízo individual acumulados</h3><div class="resultbox">${individual||'<p class="muted">Nenhum jogador.</p>'}</div><h3>Histórico da sala</h3><div class="resultbox">${hist}</div>`;
+ let hist=(r.history||[]).map((h,i)=>{let per=(h.players||[]).map((name,j)=>{let val=Number((h.shares||[])[j]||0);return `<div class="history-player"><span>${esc(profileFor(name).name)}</span><b class="${val>=0?'green':'red'}">${val>=0?'+':''}${money(val)}</b></div>`}).join('');let bankInfo=h.mode==='banca'?`<div class="history-bank muted">Movimento da banca: <b class="${Number(h.bankDelta||0)>=0?'green':'red'}">${Number(h.bankDelta||0)>=0?'+':''}${money(h.bankDelta||0)}</b>${h.bankSettlement?' · divisão final':''}</div>`:'';let stamp=new Date(Number(h.date)||Date.now()).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});return `<article class="history-item"><div class="history-top"><div><b>#${i+1} · ${esc(h.result)}</b><small>${stamp}</small></div><strong class="${h.result==='NO WIN'?'red':'green'}">${money(h.total)}</strong></div>${bankInfo}<div class="history-caption">Resultado individual</div>${per}</article>`}).join('')||'<p class="muted">Nenhuma partida registrada.</p>';
+ body+=`<h3>Lucro e prejuízo individual acumulados</h3><div class="resultbox">${individual||'<p class="muted">Nenhum jogador.</p>'}</div><h3>Histórico da sala</h3><div class="resultbox history-list">${hist}</div>`;
  if(r.status!=='closed'&&creator){if(!r.current&&r.history.length)body+=`<div class="btnrow"><button class="btn" type="button" onclick="configure('${id}')">INICIAR NOVA RODADA</button></div>`;body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeRoom('${id}')">ENCERRAR SALA</button></div>`}
  if(r.mode==='banca'&&!r.bankClosed&&creator&&r.status==='closed')body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeBank('${id}')">ENCERRAR BANCA E DIVIDIR SALDO</button></div>`;
  if(r.status==='closed')body+='<p class="gold">Sala encerrada. O histórico foi preservado.</p>';
@@ -747,15 +759,23 @@ async function recordResult(id,result){
  if(!r||r.creator!==me().username||!r.current||r.status==='closed')return;
  let c=r.current,n=r.players.length,first=!r.history.length,hi=Math.max(0,r.players.indexOf(c.host)),shares,total,bankDelta=0;
  if(r.mode==='banca'){
-  shares=Array(n).fill(0);
+  const previousBalance=Number(r.bankBalance||0);
   if(result==='WIN'){
-   const gross=2*c.ap-c.fee;
-   if(first&&c.host){shares[hi]=c.ap;bankDelta=gross-c.ap;}else bankDelta=gross;
-   total=gross;
+   // Primeira partida: AP x 2 - taxa - AP pago pelo HOST.
+   // Da segunda partida em diante: saldo da banca + AP - taxa.
+   total=first
+    ? (c.ap*2)-c.fee-(c.host?c.ap:0)
+    : previousBalance+c.ap-c.fee;
+   shares=distributeCents(total,n,hi);
+   bankDelta=total-previousBalance;
+   // Após o WIN, o saldo calculado é distribuído aos jogadores.
+   r.bankBalance=0;
   }else{
-   total=-(c.ap+c.fee);bankDelta=total;
+   total=previousBalance-c.ap-c.fee;
+   shares=Array(n).fill(0);
+   bankDelta=total-previousBalance;
+   r.bankBalance=total;
   }
-  r.bankBalance=Number(r.bankBalance||0)+bankDelta;
  }else if(result==='WIN'){
   let gross=2*c.ap-c.fee;
   if(first&&c.host){let remainder=gross-c.ap,each=Math.round(remainder/n);shares=Array(n).fill(each);shares[hi]+=c.ap;total=shares.reduce((a,b)=>a+b,0);}
