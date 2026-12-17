@@ -843,7 +843,7 @@ async function syncAllApResultsAndUsers(forceUsersSync=false){
 }
 
 // Cole aqui a URL do seu Cloudflare Worker depois de publicar (ex.: https://mod-neo-discord.seuusuario.workers.dev/notify)
-const MOD_NEO_DISCORD_WORKER_URL = "modneoap.zaquel100nada.workers.dev";
+const MOD_NEO_DISCORD_WORKER_URL = "https://modneoap.zaquel100nada.workers.dev/notify";
 async function notifyDiscordMatch(archiveId){
  try{
   if(!MOD_NEO_DISCORD_WORKER_URL || MOD_NEO_DISCORD_WORKER_URL.includes("COLE_A_URL")){
