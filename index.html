@@ -721,10 +721,10 @@ function init(){window.__neoFirebase?.ready.then(()=>window.__neoFirebase.restor
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, deleteUser } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-const firebaseConfig={apiKey:"AIzaSyBcYdPHT_jug7Av0gY9ZuulVCmCD_lVNOI",authDomain:"mod-neo.firebaseapp.com",projectId:"mod-neo",storageBucket:"mod-neo.firebasestorage.app",messagingSenderId:"219596296534",appId:"1:219596296534:web:b19d3e7686ef9089c0c6f7"};
+const firebaseConfig={apiKey:"AIzaSyBNd0n6_vfB0berXE7Ik_PlDE7HOiLIHG8",authDomain:"neoaps.firebaseapp.com",projectId:"neoaps",storageBucket:"neoaps.firebasestorage.app",messagingSenderId:"259971676376",appId:"1:259971676376:web:932d3404f0136b101e7fad"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 let currentNick="",userUnsub=null,roomUnsub=null,resultUnsub=null,creatingAccount=false;
-const alias=n=>`${n}@mod-neo.firebaseapp.com`;
+const alias=n=>`${n}@neoaps.firebaseapp.com`;
 function err(code){const e=new Error(code);e.code=code;return e;}
 async function register(n,p){
  creatingAccount=true;let cred;try{cred=await createUserWithEmailAndPassword(auth,alias(n),p);
