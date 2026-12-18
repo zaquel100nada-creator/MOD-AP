@@ -113,6 +113,7 @@ function safeImg(src){const s=String(src||'');return /^(data:image\/(png|jpe?g|w
 function defaultAvatar(n){const l=esc((String(n||'?').trim()[0]||'?').toUpperCase());return 'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a1a45"/><text x="32" y="42" font-size="30" font-family="Arial" font-weight="700" fill="#d8a5ff" text-anchor="middle">${l}</text></svg>`)}
 function avatarHtml(p){return `<img class="avatar" src="${esc(p.pic||defaultAvatar(p.name))}" alt="">`}
 function toast(msg,type=''){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;$('toasts').appendChild(t);setTimeout(()=>t.remove(),3800)}
+window.toast=toast;
 var _viewRoom=null,_busy=false;
 
 function saveUsers(v,forceSyncAll=false){
@@ -291,7 +292,7 @@ async function logout(){
 function money(c){return (Number(c||0)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' pts'}
 function formatDateTime(ts){
  if(!ts)return 'Data não registrada';
- const d=new Date(Number(ts));
+ const d=new Date(ts&&typeof ts.toMillis==='function'?ts.toMillis():Number(ts));
  if(Number.isNaN(d.getTime()))return 'Data não registrada';
  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 }
@@ -500,17 +501,29 @@ function buildAllMatchesMap(){
 }
 
 function calcStatsFromMatches(username,matches){
- let out={matches:0,wins:0,losses:0,balance:0,profit:0,loss:0};
+ const out={matches:0,wins:0,losses:0,balance:0,profit:0,loss:0};
  for(const h of matches.values()){
   const players=Array.isArray(h.players)?h.players:[];
-  const shares=Array.isArray(h.shares)?h.shares:[];
   const i=players.indexOf(username);
   if(i<0)continue;
-  const v=Number(shares[i]||0);
-  if(!h.bankSettlement){out.matches++;if(h.result==='WIN')out.wins++;else if(h.result==='NO WIN')out.losses++;}
-  out.balance+=v;
-  if(v>0)out.profit+=v;
-  if(v<0)out.loss+=Math.abs(v);
+  if(h.bankSettlement)continue; // O pagamento final apenas liquida o saldo já contabilizado.
+  out.matches++;
+  if(h.result==='WIN')out.wins++;
+  else if(h.result==='NO WIN')out.losses++;
+
+  let value=0;
+  if(h.mode==='banca'){
+   const n=Math.max(1,players.length);
+   const delta=Number(h.bankDelta!==undefined?h.bankDelta:h.total)||0;
+   value=Math.trunc(delta/n);
+   // O crédito do HOST é adicional e só existe na primeira vitória.
+   if(h.result==='WIN' && h.host===username) value+=Number((h.shares||[])[i]||0);
+  }else{
+   value=Number((h.shares||[])[i]||0);
+  }
+  out.balance+=value;
+  if(value>0)out.profit+=value;
+  if(value<0)out.loss+=Math.abs(value);
  }
  return out;
 }
@@ -522,13 +535,10 @@ async function syncAllApResultsAndUsers(forceUsersSync=false){
  for(const [username,record] of Object.entries(u)){
   const computed=calcStatsFromMatches(username,matches);
   const saved=record.stats||{};
-  const merged={
-   matches:computed.matches>0?computed.matches:Number(saved.matches)||0,
-   wins:computed.wins>0?computed.wins:Number(saved.wins)||0,
-   losses:computed.losses>0?computed.losses:Number(saved.losses)||0,
-   balance:computed.matches>0?computed.balance:Number(saved.balance)||0,
-   profit:computed.profit>0?computed.profit:Number(saved.profit)||0,
-   loss:computed.loss>0?computed.loss:Number(saved.loss)||0
+  const hasSourceMatches=matches.size>0 && [...matches.values()].some(h=>(h.players||[]).includes(username)&&!h.bankSettlement);
+  const merged=hasSourceMatches?computed:{
+   matches:Number(saved.matches)||0,wins:Number(saved.wins)||0,losses:Number(saved.losses)||0,
+   balance:Number(saved.balance)||0,profit:Number(saved.profit)||0,loss:Number(saved.loss)||0
   };
   if(JSON.stringify(saved)!==JSON.stringify(merged) || forceUsersSync){
    record.stats=merged;
@@ -570,8 +580,8 @@ async function syncAllApResultsAndUsers(forceUsersSync=false){
 const MOD_NEO_DISCORD_WORKER_URL = "https://modneoap.zaquel100nada.workers.dev/notify";
 async function notifyDiscordMatch(archiveId){
  try{
-  if(!MOD_NEO_DISCORD_WORKER_URL || MOD_NEO_DISCORD_WORKER_URL.includes("https://modneoap.zaquel100nada.workers.dev/")
-   console.warn("Discord: configure a URL do Cloudflare Worker no HTML.")
+  if(!MOD_NEO_DISCORD_WORKER_URL || MOD_NEO_DISCORD_WORKER_URL.includes("SEU-WORKER") || MOD_NEO_DISCORD_WORKER_URL.includes("seuusuario.workers.dev")){
+   console.warn("Discord: configure a URL válida do Cloudflare Worker no HTML.");
    return;
   }
   const idToken=await window.__neoFirebase?.getIdToken?.();
@@ -638,6 +648,7 @@ async function recordResult(id,result){
  }catch(e){
   console.error('Falha ao salvar sala:',e);
   toast('Não foi possível salvar o resultado da partida na sala.');
+  return; // Não cria um arquivo órfão quando a sala não foi salva.
  }
 
  let archived=false;
@@ -647,7 +658,7 @@ async function recordResult(id,result){
  }catch(e){
   console.warn('Aviso ao arquivar em apResults:',e);
  }
- if(archived)notifyDiscordMatch(archiveId);
+ if(archived)await notifyDiscordMatch(archiveId);
 
  await syncAllApResultsAndUsers(true);
  renderStats();
@@ -690,13 +701,10 @@ function apStatsFor(username){
  const matches=buildAllMatchesMap();
  const computed=calcStatsFromMatches(username,matches);
  const saved=users()[username]?.stats||{};
- return {
-  matches:computed.matches>0?computed.matches:Number(saved.matches)||0,
-  wins:computed.wins>0?computed.wins:Number(saved.wins)||0,
-  losses:computed.losses>0?computed.losses:Number(saved.losses)||0,
-  balance:computed.matches>0?computed.balance:Number(saved.balance)||0,
-  profit:computed.profit>0?computed.profit:Number(saved.profit)||0,
-  loss:computed.loss>0?computed.loss:Number(saved.loss)||0
+ const hasSourceMatches=matches.size>0 && [...matches.values()].some(h=>(h.players||[]).includes(username)&&!h.bankSettlement);
+ return hasSourceMatches?computed:{
+  matches:Number(saved.matches)||0,wins:Number(saved.wins)||0,losses:Number(saved.losses)||0,
+  balance:Number(saved.balance)||0,profit:Number(saved.profit)||0,loss:Number(saved.loss)||0
  };
 }
 
@@ -716,7 +724,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('bio').addEventListener('input',countBio);
 
-function init(){window.__neoFirebase?.ready.then(()=>window.__neoFirebase.restore()).catch(e=>console.error('Firebase init',e));}</script>
+function init(){window.__neoFirebase?.ready.then(()=>window.__neoFirebase.restore()).catch(e=>{console.error('Firebase init',e);toast('Não foi possível iniciar o Firebase. Confira a conexão e a configuração.','err');});}</script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, deleteUser } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -744,7 +752,7 @@ function subscribe(uid,nick){stopListeners();currentNick=nick;window._myUsername
    if(document.getElementById("app").classList.contains("hidden"))window.openApp?.();
    else{window.renderStats?.();window.renderMyRooms?.();}
   }
- },e=>console.warn('Aviso ao carregar usuários:',e));
+ },e=>{console.error('Aviso ao carregar usuários:',e);window.toast?.('Falha ao carregar usuários. Verifique as regras do Firestore.','err');});
  roomUnsub=onSnapshot(collection(db,"rooms"),snap=>{
   const all={};
   snap.forEach(d=>all[d.id]=d.data());
@@ -754,7 +762,7 @@ function subscribe(uid,nick){stopListeners();currentNick=nick;window._myUsername
    window.renderMyRooms?.();
    window.refreshRoomView?.();
   }
- },e=>console.warn('Aviso ao carregar salas:',e));
+ },e=>{console.error('Aviso ao carregar salas:',e);window.toast?.('Falha ao carregar salas. Verifique as regras do Firestore.','err');});
  resultUnsub=onSnapshot(collection(db,"apResults"),snap=>{
   const all={};
   snap.forEach(d=>all[d.id]={...d.data(),_archiveId:d.id});
@@ -762,7 +770,7 @@ function subscribe(uid,nick){stopListeners();currentNick=nick;window._myUsername
   if(window.me?.()&&!document.getElementById("app").classList.contains("hidden")){
    window.renderStats?.();
   }
- },e=>console.warn('Aviso ao carregar apResults:',e));
+ },e=>{console.error('Aviso ao carregar apResults:',e);window.toast?.('Falha ao carregar histórico. Verifique as regras do Firestore.','err');});
 }
 const ready=new Promise((resolve)=>{let first=true;onAuthStateChanged(auth,async user=>{window._authUser=user;if(!user){stopListeners();window._myUsername="";window._usersCache={};window._roomsCache={};window._apResultsCache={};window._userSnapshot={};window._roomSnapshot={};if(!first){document.getElementById("app")?.classList.add("hidden");document.getElementById("auth")?.classList.remove("hidden");}first=false;resolve();return;}if(creatingAccount)return;try{await activate(user);first=false;resolve();}catch(e){console.error(e);if(e.code==="profile/missing")await signOut(auth);first=false;resolve();}});});
 async function restore(){await ready;}
