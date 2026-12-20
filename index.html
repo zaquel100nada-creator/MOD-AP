@@ -45,6 +45,8 @@ input:focus,textarea:focus,select:focus{border-color:var(--gold);box-shadow:0 0 
 .hist-box{max-height:300px;overflow:auto}.hist-item{padding:10px 0;border-bottom:1px solid #251c31}.hist-item:last-child{border:0}.hist-top{display:flex;justify-content:space-between;gap:10px;font-size:13px}.hist-meta{display:flex;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:11px;margin-top:3px}
 .indiv-grid{display:grid;gap:10px;margin:14px 0}.indiv-card{background:#0c0a12;border:1px solid #342842;border-radius:12px;padding:12px}.indiv-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.indiv-user{display:flex;align-items:center;gap:9px;min-width:0}.indiv-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
 .indiv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.indiv-stat{background:#14101d;border-radius:8px;padding:7px;text-align:center}.indiv-stat small{display:block;color:var(--muted);font-size:10px}.indiv-stat b{font-size:12px}
+.presetgrid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.presetBtn{padding:8px 13px;font-size:12px}.presetBtn.active{background:linear-gradient(135deg,#c879ff,#8d48ed);color:#fff;border-color:transparent;box-shadow:0 0 14px #9d4dff44}
+.locked-box{text-align:center}.locked-box .bank-total{font-size:clamp(24px,5vw,32px)}
 .statshero{display:flex;align-items:center;gap:22px}.statshero .cards{flex:1}
 .ring{--p:0;width:118px;height:118px;border-radius:50%;flex-shrink:0;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,#120e1b 78%,transparent 80%),conic-gradient(var(--gold) calc(var(--p)*1%),#2a2038 0);box-shadow:0 0 24px #8e45ff33}.ring b{font-size:24px}.ring small{font-size:9px;color:var(--muted);letter-spacing:1px}
 .modal{position:fixed;inset:0;background:#000c;backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal.show{display:flex}
@@ -300,14 +302,41 @@ function distributeCents(total,n,priority){let sign=Math.sign(total),abs=Math.ab
 function code(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',b=new Uint32Array(6);crypto.getRandomValues(b);return [...b].map(x=>chars[x%chars.length]).join('')}
 function profileFor(username){let u=users()[username];return {username,name:u?.profile?.displayName||username,pic:safeImg(u?.profile?.avatar||'')}}
 
-function openCreate(){openModal(`<div class="eyebrow">NOVA OPERAÇÃO</div><h2>Criar sala (BANCA)</h2><p class="muted">Escolha a quantidade de participantes da sala.</p><div class="cards" style="grid-template-columns:repeat(3,1fr)"><button class="btn" type="button" onclick="createRoom(2)">X2<br><small>2 jogadores</small></button><button class="btn" type="button" onclick="createRoom(3)">X3<br><small>3 jogadores</small></button><button class="btn" type="button" onclick="createRoom(4)">X4<br><small>4 jogadores</small></button></div>`)}
+// Valores de sala pré-definidos (em centavos). Usado no MODO AP (banca) e no MODO META.
+const AP_PRESETS=[50,100,200,300,500,700,1000];
+function formatPresetValue(cents){return (Number(cents||0)/100).toFixed(2).replace('.',',')}
+function pickApPreset(cents){let i=$('apValue');if(!i)return;i.value=formatPresetValue(cents);markActiveApPreset()}
+function markActiveApPreset(){
+ const grid=$('apPresetGrid'),i=$('apValue');if(!grid||!i)return;
+ const v=i.value.trim();
+ grid.querySelectorAll('.presetBtn').forEach(b=>{b.classList.toggle('active', !!v && formatPresetValue(Number(b.dataset.cents))===v)});
+}
 
-function createRoom(size,mode='banca'){
+function openCreate(){openModal(`<div class="eyebrow">NOVA OPERAÇÃO</div><h2>Criar sala</h2><p class="muted">Escolha o modo da sala.</p><div class="cards" style="grid-template-columns:repeat(2,1fr)"><button class="btn" type="button" onclick="openCreateSize('banca')">BANCA<br><small>Saldo e resultados visíveis a cada partida</small></button><button class="btn" type="button" onclick="openCreateSize('meta')">META<br><small>Resultados ficam ocultos até a meta ser batida</small></button></div>`)}
+
+function openCreateSize(mode){
+ const next=size=>mode==='meta'?`openCreateMeta(${size})`:`createRoom(${size})`;
+ openModal(`<div class="eyebrow">NOVA OPERAÇÃO</div><h2>Criar sala (${mode==='meta'?'META':'BANCA'})</h2><p class="muted">Escolha a quantidade de participantes da sala.</p><div class="cards" style="grid-template-columns:repeat(3,1fr)"><button class="btn" type="button" onclick="${next(2)}">X2<br><small>2 jogadores</small></button><button class="btn" type="button" onclick="${next(3)}">X3<br><small>3 jogadores</small></button><button class="btn" type="button" onclick="${next(4)}">X4<br><small>4 jogadores</small></button></div><div class="btnrow"><button class="btn secondary" type="button" onclick="openCreate()">VOLTAR</button></div>`);
+}
+
+function openCreateMeta(size){
+ if(![2,3,4].includes(size))return;
+ openModal(`<div class="eyebrow">NOVA OPERAÇÃO · META</div><h2>Defina a meta (X${size})</h2><p class="muted">Digite o valor total que a sala precisa atingir. Até a meta ser batida, o saldo e os resultados (WIN/NO WIN) de cada partida ficam ocultos; ao bater a meta, tudo é liberado no DESEMPENHO e notificado no Discord de uma vez.</p><div class="field"><label>Valor da meta</label><input id="metaTargetValue" inputmode="decimal" placeholder="Ex.: 100,00"></div><div class="btnrow"><button class="btn" type="button" onclick="confirmCreateMeta(${size})">CRIAR SALA META</button><button class="btn secondary" type="button" onclick="openCreateSize('meta')">VOLTAR</button></div>`);
+}
+
+function confirmCreateMeta(size){
+ const target=parseCents($('metaTargetValue').value);
+ if(!Number.isSafeInteger(target)||target<=0)return toast('Informe um valor de meta maior que zero.','err');
+ createRoom(size,'meta',target);
+}
+
+function createRoom(size,mode='banca',metaTarget=null){
  if(![2,3,4].includes(size)||!me())return;
+ if(mode==='meta'&&(!Number.isSafeInteger(metaTarget)||metaTarget<=0))return toast('Valor de meta inválido.','err');
  let all=rooms(),id;
  do{id=code()}while(all[id]);
  let c=me();
- all[id]={code:id,size,mode,bankBalance:0,bankClosed:false,creator:c.username,players:[c.username],status:'waiting',history:[],current:null,lastAp:null,lastFee:null,lastHost:null,created:Date.now()};
+ all[id]={code:id,size,mode,bankBalance:0,bankClosed:false,creator:c.username,players:[c.username],status:'waiting',history:[],current:null,lastAp:null,lastFee:null,lastHost:null,created:Date.now(),...(mode==='meta'?{metaTarget,metaCompleted:false,metaCompletedAt:null}:{})};
  saveRooms(all);
  closeModal();
  openRoom(id);
@@ -361,32 +390,58 @@ async function addPlayerToRoom(id){
 
 function renderMyRooms(){
  let c=me();if(!c)return;
- const list=Object.entries(rooms()).filter(([id,r])=>/^[A-Z0-9]{6}$/.test(id)&&(r.players||[]).includes(c.username)&&(r.status!=='closed'||(r.mode==='banca'&&!r.bankClosed))).sort((a,b)=>(Number(b[1].created)||0)-(Number(a[1].created)||0));
- $('myRooms').innerHTML=list.length?list.map(([id,r])=>`<div class="card" role="button" tabindex="0" onclick="openRoom('${id}')" onkeydown="if(event.key==='Enter')openRoom('${id}')"><div class="eyebrow">SALA ATIVA</div><div class="roomcode">${id}</div><div class="muted">X${Number(r.size)||0} · ${r.players.length}/${Number(r.size)||0} jogadores · BANCA</div><span class="tag">${r.bankClosed?'BANCA ENCERRADA':r.status==='closed'?'SALA ENCERRADA':r.players.length===r.size?'LOBBY COMPLETO':'AGUARDANDO'}</span></div>`).join(''):'<div class="empty">Nenhuma sala ativa. Crie uma ou entre com um código.</div>';
+ const list=Object.entries(rooms()).filter(([id,r])=>/^[A-Z0-9]{6}$/.test(id)&&(r.players||[]).includes(c.username)&&(r.status!=='closed'||(r.mode==='banca'&&!r.bankClosed)||(r.mode==='meta'&&!r.metaCompleted))).sort((a,b)=>(Number(b[1].created)||0)-(Number(a[1].created)||0));
+ $('myRooms').innerHTML=list.length?list.map(([id,r])=>{
+  const isMeta=r.mode==='meta';
+  const modeLabel=isMeta?'META':'BANCA';
+  const statusTag=isMeta
+   ?(r.metaCompleted?'META CONCLUÍDA':r.status==='closed'?'SALA ENCERRADA':r.players.length===r.size?'LOBBY COMPLETO':'AGUARDANDO')
+   :(r.bankClosed?'BANCA ENCERRADA':r.status==='closed'?'SALA ENCERRADA':r.players.length===r.size?'LOBBY COMPLETO':'AGUARDANDO');
+  return `<div class="card" role="button" tabindex="0" onclick="openRoom('${id}')" onkeydown="if(event.key==='Enter')openRoom('${id}')"><div class="eyebrow">SALA ATIVA</div><div class="roomcode">${id}</div><div class="muted">X${Number(r.size)||0} · ${r.players.length}/${Number(r.size)||0} jogadores · ${modeLabel}</div><span class="tag">${statusTag}</span></div>`;
+ }).join(''):'<div class="empty">Nenhuma sala ativa. Crie uma ou entre com um código.</div>';
 }
 
 function openRoom(id){
  let r=rooms()[id],c=me();if(!r||!c||!/^[A-Z0-9]{6}$/.test(id))return;
  r={...r,code:id,players:r.players||[],history:r.history||[]};
  let creator=r.creator===c.username,full=r.players.length===r.size;
+ let isMeta=r.mode==='meta',metaLocked=isMeta&&!r.metaCompleted;
  let roster=r.players.map(n=>{let p=profileFor(n);return `<div class="player">${avatarHtml(p)}<div><b>${esc(p.name)}</b><small>${n===r.creator?'CRIADOR':'JOGADOR'}</small></div></div>`}).join('');
- let body=`<div class="eyebrow">LOBBY COMPARTILHADO</div><h2>Sala ${r.code} <span class="tag">X${r.size}</span> <span class="tag">BANCA</span></h2><p class="muted">${r.status==='closed'?'SALA ENCERRADA':full?'LOBBY COMPLETO':'AGUARDANDO JOGADORES'} · ${r.players.length}/${r.size}</p><div class="resultbox"><b>Código para convidar: <span class="gold">${r.code}</span></b><div class="btnrow"><button class="btn secondary" type="button" onclick="copyCode('${r.code}')">COPIAR CÓDIGO</button></div></div><div class="playerlist">${roster}</div>${creator&&r.status==='waiting'&&!r.current&&!full?`<div class="btnrow"><button class="btn" type="button" onclick="openAddPlayer('${id}')">+ ADICIONAR JOGADOR CADASTRADO</button></div>`:''}`;
+ let modeTag=isMeta?'<span class="tag" style="border-color:#63f5bd;color:#63f5bd">META</span>':'<span class="tag">BANCA</span>';
+ let body=`<div class="eyebrow">LOBBY COMPARTILHADO</div><h2>Sala ${r.code} <span class="tag">X${r.size}</span> ${modeTag}</h2><p class="muted">${r.status==='closed'?'SALA ENCERRADA':full?'LOBBY COMPLETO':'AGUARDANDO JOGADORES'} · ${r.players.length}/${r.size}</p><div class="resultbox"><b>Código para convidar: <span class="gold">${r.code}</span></b><div class="btnrow"><button class="btn secondary" type="button" onclick="copyCode('${r.code}')">COPIAR CÓDIGO</button></div></div><div class="playerlist">${roster}</div>${creator&&r.status==='waiting'&&!r.current&&!full?`<div class="btnrow"><button class="btn" type="button" onclick="openAddPlayer('${id}')">+ ADICIONAR JOGADOR CADASTRADO</button></div>`:''}`;
+ if(isMeta)body+=`<div class="resultbox"><div class="eyebrow">META DA SALA</div><div class="resultrow"><span>Alvo</span><b>${money(r.metaTarget||0)}</b></div><div class="resultrow"><span>Status</span>${r.metaCompleted?'<b class="green">META ATINGIDA 🎉</b>':'<b class="gold">EM ANDAMENTO · saldo e resultados ocultos</b>'}</div></div>`;
  if(full&&r.status!=='closed'&&!r.current&&!r.history.length&&creator)body+=`<div class="btnrow"><button class="btn" type="button" onclick="configure('${id}')">CONFIGURAR PRIMEIRA PARTIDA</button></div>`;
- if(r.current)body+=`<div class="resultbox"><div class="eyebrow">AP VIRTUAL CONFIGURADO</div><div class="resultrow"><span>Valor AP</span><b>${money(r.current.ap)}</b></div><div class="resultrow"><span>Taxa</span><b>${money(r.current.fee)}</b></div><div class="resultrow"><span>HOST</span><b>${esc(r.current.host?profileFor(r.current.host).name:'Sem HOST nesta rodada')}</b></div>${creator&&r.status!=='closed'?`<div class="btnrow"><button class="btn" type="button" onclick="recordResult('${id}','WIN')">WIN</button><button class="btn danger" type="button" onclick="recordResult('${id}','NO WIN')">NO WIN</button></div>`:r.status==='closed'?'<p class="muted">Sala encerrada; resultado pendente não pode mais ser registrado.</p>':'<p class="muted">Aguardando o criador registrar o resultado.</p>'}</div>`;
- let bankPanel=`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">COFRINHO DA BANCA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">WIN adiciona saldo · NO WIN desconta, podendo ficar negativo</p>${r.bankClosed?'<span class="tag">BANCA ENCERRADA</span>':`<div class="muted">${r.status==='closed'?'Sala encerrada · banca ainda aberta':'Banca em andamento'}</div>`}</div>`;
- body+=bankPanel;
- const roomPlayers=[...new Set([...(r.players||[]),...(r.history||[]).flatMap(h=>h.players||[])])];
- let hist=(r.history||[]).map((h,i)=>{
-  const dt=formatDateTime(h.date);
-  const delta=h.bankDelta!==undefined?Number(h.bankDelta):Number(h.total||0);
-  const isNeg=h.result==='NO WIN'||delta<0;
-  const hostNote=h.host?` · HOST: <b>${esc(profileFor(h.host).name)}</b>`:'';
-  const settNote=h.bankSettlement?' · Divisão final da banca':'';
-  return `<div class="hist-item"><div class="hist-top"><span><b>#${i+1} · ${esc(h.result)}</b> <span class="muted" style="font-size:11px">· ${dt}</span></span><b class="${isNeg?'red':'green'}">${delta>=0?'+':''}${money(delta)}</b></div><div class="hist-meta"><span>AP: ${money(h.ap||0)}</span><span>· Taxa: ${money(h.fee||0)}</span>${hostNote}${settNote}</div></div>`;
- }).join('')||'<p class="muted" style="margin:0">Nenhuma partida registrada.</p>';
- body+=`<div class="btnrow" style="margin-top:14px"><button class="btn secondary full" type="button" onclick="openIndividualMenu('${id}')">DIVISÃO INDIVIDUAL DA SALA</button></div><h3>Histórico da sala (${(r.history||[]).length})</h3><div class="resultbox hist-box">${hist}</div>`;
+ if(r.current){
+  if(metaLocked){
+   body+=`<div class="resultbox"><div class="eyebrow">RODADA EM ANDAMENTO</div><p class="muted">Detalhes ocultos até a meta ser atingida.</p>${creator&&r.status!=='closed'?`<div class="btnrow"><button class="btn" type="button" onclick="recordResult('${id}','WIN')">WIN</button><button class="btn danger" type="button" onclick="recordResult('${id}','NO WIN')">NO WIN</button></div>`:r.status==='closed'?'<p class="muted">Sala encerrada; resultado pendente não pode mais ser registrado.</p>':'<p class="muted">Aguardando o criador registrar o resultado.</p>'}</div>`;
+  }else{
+   body+=`<div class="resultbox"><div class="eyebrow">AP VIRTUAL CONFIGURADO</div><div class="resultrow"><span>Valor AP</span><b>${money(r.current.ap)}</b></div><div class="resultrow"><span>Taxa</span><b>${money(r.current.fee)}</b></div><div class="resultrow"><span>HOST</span><b>${esc(r.current.host?profileFor(r.current.host).name:'Sem HOST nesta rodada')}</b></div>${creator&&r.status!=='closed'?`<div class="btnrow"><button class="btn" type="button" onclick="recordResult('${id}','WIN')">WIN</button><button class="btn danger" type="button" onclick="recordResult('${id}','NO WIN')">NO WIN</button></div>`:r.status==='closed'?'<p class="muted">Sala encerrada; resultado pendente não pode mais ser registrado.</p>':'<p class="muted">Aguardando o criador registrar o resultado.</p>'}</div>`;
+  }
+ }
+ if(!isMeta){
+  body+=`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">COFRINHO DA BANCA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">WIN adiciona saldo · NO WIN desconta, podendo ficar negativo</p>${r.bankClosed?'<span class="tag">BANCA ENCERRADA</span>':`<div class="muted">${r.status==='closed'?'Sala encerrada · banca ainda aberta':'Banca em andamento'}</div>`}</div>`;
+ }else if(r.metaCompleted){
+  const days=Math.max(1,Math.ceil((Number(r.metaCompletedAt||Date.now())-Number(r.created||Date.now()))/86400000));
+  body+=`<div class="resultbox bank-box"><div class="bank-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 18h32v23H8zM6 18l18-12 18 12M18 25h12M24 22v12m-5-6h10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 18v-5h20v5" fill="none" stroke="currentColor" stroke-width="2.8"/></svg></div><div class="eyebrow">META CONCLUÍDA</div><div class="bank-total">${money(r.bankBalance||0)}</div><p class="muted">Concluída em ${days} dia(s) · ${formatDateTime(r.metaCompletedAt)}</p></div>`;
+ }else{
+  body+=`<div class="resultbox bank-box locked-box"><div class="eyebrow">PROGRESSO DA META</div><div class="bank-total">🔒</div><p class="muted">Tudo fica oculto até a meta ser atingida.</p></div>`;
+ }
+ let hist;
+ if(metaLocked){
+  hist='<p class="muted" style="margin:0">🔒 Nada é exibido até a meta ser atingida.</p>';
+ }else{
+  hist=(r.history||[]).map((h,i)=>{
+   const dt=formatDateTime(h.date);
+   const delta=h.bankDelta!==undefined?Number(h.bankDelta):Number(h.total||0);
+   const isNeg=h.result==='NO WIN'||delta<0;
+   const hostNote=h.host?` · HOST: <b>${esc(profileFor(h.host).name)}</b>`:'';
+   const settNote=h.bankSettlement?' · Divisão final da banca':'';
+   return `<div class="hist-item"><div class="hist-top"><span><b>#${i+1} · ${esc(h.result)}</b> <span class="muted" style="font-size:11px">· ${dt}</span></span><b class="${isNeg?'red':'green'}">${delta>=0?'+':''}${money(delta)}</b></div><div class="hist-meta"><span>AP: ${money(h.ap||0)}</span><span>· Taxa: ${money(h.fee||0)}</span>${hostNote}${settNote}</div></div>`;
+  }).join('')||'<p class="muted" style="margin:0">Nenhuma partida registrada.</p>';
+ }
+ body+=`<div class="btnrow" style="margin-top:14px">${metaLocked?'':`<button class="btn secondary full" type="button" onclick="openIndividualMenu('${id}')">DIVISÃO INDIVIDUAL DA SALA</button>`}</div><h3>${metaLocked?'Histórico da sala':`Histórico da sala (${(r.history||[]).length})`}</h3><div class="resultbox hist-box">${hist}</div>`;
  if(r.status!=='closed'&&creator){if(!r.current&&r.history.length)body+=`<div class="btnrow"><button class="btn" type="button" onclick="configure('${id}')">INICIAR NOVA RODADA</button></div>`;body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeRoom('${id}')">ENCERRAR SALA</button></div>`}
- if(!r.bankClosed&&creator&&r.status==='closed')body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeBank('${id}')">ENCERRAR BANCA E DIVIDIR SALDO</button></div>`;
+ if(!isMeta&&!r.bankClosed&&creator&&r.status==='closed')body+=`<div class="btnrow"><button class="btn danger" type="button" onclick="closeBank('${id}')">ENCERRAR BANCA E DIVIDIR SALDO</button></div>`;
  if(r.status==='closed')body+='<p class="gold">Sala encerrada. O histórico foi preservado.</p>';
  openModal(body,id);
 }
@@ -401,13 +456,13 @@ function calcRoomPlayerBreakdown(r,name){
   const share=idx>=0?Number((h.shares||[])[idx]||0):0;
   if(!h.bankSettlement&&share>0)hostCredit+=share;
   if(h.result==='WIN'){
-   if(h.mode==='banca'){
+   if(h.mode==='banca'||h.mode==='meta'){
     totalWinVal+=Math.trunc(Number(h.bankDelta||0)/n)+share;
    }else{
     totalWinVal+=share;
    }
   }else if(h.result==='NO WIN'){
-   if(h.mode==='banca'){
+   if(h.mode==='banca'||h.mode==='meta'){
     totalNoWinVal+=Math.trunc(Math.abs(Number(h.bankDelta||h.total||0))/n);
    }else{
     totalNoWinVal+=Math.abs(share);
@@ -465,7 +520,10 @@ function configure(id){
  let creator=r.creator===me().username,needsHost=!(r.history||[]).some(h=>h.result==='WIN');
  if(!creator||r.status==='closed'||r.current||r.players.length!==r.size)return toast('Somente o criador pode configurar uma sala completa.');
  let opts=r.players.map(n=>`<option value="${esc(n)}" ${r.lastHost===n?'selected':''}>${esc(profileFor(n).name)}</option>`).join('');
- openModal(`<div class="eyebrow">MATCH SETUP</div><h2>Configurar AP (BANCA)</h2><p class="muted">Os pontos são apenas demonstrativos, sem dinheiro ou pagamentos reais.</p><div class="formgrid"><div class="field"><label>Valor do AP (pontos)</label><input id="apValue" inputmode="decimal" placeholder="Ex.: 150,00" value="${r.lastAp!=null?(r.lastAp/100).toFixed(2).replace('.',','):''}"></div><div class="field"><label>Juros / Taxa (pontos)</label><input id="apFee" inputmode="decimal" placeholder="Ex.: 1,00" value="${r.lastFee!=null?(r.lastFee/100).toFixed(2).replace('.',','):''}"></div>${needsHost?`<div class="field" style="grid-column:1/-1"><label>HOST (descontado apenas na 1ª partida WIN)</label><select id="apHost">${opts}</select></div>`:'<div class="field" style="grid-column:1/-1"><label>HOST</label><input disabled value="HOST já descontado na 1ª partida WIN"></div>'}</div><div class="btnrow"><button class="btn" type="button" onclick="confirmSetup('${id}')">REVISAR CONFIGURAÇÃO</button></div>`);
+ const modeLabel=r.mode==='meta'?'META':'BANCA';
+ const presetBtns=AP_PRESETS.map(v=>`<button class="btn secondary presetBtn" type="button" data-cents="${v}" onclick="pickApPreset(${v})">${formatPresetValue(v)}</button>`).join('');
+ openModal(`<div class="eyebrow">MATCH SETUP</div><h2>Configurar AP (${modeLabel})</h2><p class="muted">Os pontos são apenas demonstrativos, sem dinheiro ou pagamentos reais.</p><div class="formgrid"><div class="field" style="grid-column:1/-1"><label>Valor do AP (pontos)</label><div class="presetgrid" id="apPresetGrid">${presetBtns}</div><input id="apValue" inputmode="decimal" placeholder="Ex.: 150,00 (ou toque em um valor acima)" value="${r.lastAp!=null?(r.lastAp/100).toFixed(2).replace('.',','):''}" oninput="markActiveApPreset()"></div><div class="field"><label>Juros / Taxa (pontos)</label><input id="apFee" inputmode="decimal" placeholder="Ex.: 1,00" value="${r.lastFee!=null?(r.lastFee/100).toFixed(2).replace('.',','):''}"></div>${needsHost?`<div class="field"><label>HOST (descontado apenas na 1ª partida WIN)</label><select id="apHost">${opts}</select></div>`:'<div class="field"><label>HOST</label><input disabled value="HOST já descontado na 1ª partida WIN"></div>'}</div><div class="btnrow"><button class="btn" type="button" onclick="confirmSetup('${id}')">REVISAR CONFIGURAÇÃO</button></div>`);
+ markActiveApPreset();
 }
 
 function confirmSetup(id){
@@ -473,7 +531,7 @@ function confirmSetup(id){
  if(!Number.isSafeInteger(ap)||!Number.isSafeInteger(fee)||ap<=0||ap>1e9||fee>1e9)return toast('Informe um valor de AP maior que zero e uma taxa válida.','err');
  let needsHost=!(r.history||[]).some(h=>h.result==='WIN');
  let host=needsHost?$('apHost').value:null;
- openModal(`<div class="eyebrow">CONFIRMAÇÃO</div><h2>Revisar partida</h2><div class="resultbox"><div class="resultrow"><span>Modalidade</span><b>X${r.size} · BANCA</b></div><div class="resultrow"><span>Valor AP</span><b>${money(ap)}</b></div><div class="resultrow"><span>Juros / Taxa</span><b>${money(fee)}</b></div><div class="resultrow"><span>HOST</span><b>${host?esc(profileFor(host).name):'Não se aplica (1ª WIN já ocorreu)'}</b></div></div><div class="btnrow"><button class="btn" type="button" onclick="startMatch('${id}',${ap},${fee},'${esc(host||'')}')" >CONFIRMAR E INICIAR</button><button class="btn secondary" type="button" onclick="configure('${id}')">VOLTAR</button></div>`);
+ openModal(`<div class="eyebrow">CONFIRMAÇÃO</div><h2>Revisar partida</h2><div class="resultbox"><div class="resultrow"><span>Modalidade</span><b>X${r.size} · ${r.mode==='meta'?'META':'BANCA'}</b></div><div class="resultrow"><span>Valor AP</span><b>${money(ap)}</b></div><div class="resultrow"><span>Juros / Taxa</span><b>${money(fee)}</b></div><div class="resultrow"><span>HOST</span><b>${host?esc(profileFor(host).name):'Não se aplica (1ª WIN já ocorreu)'}</b></div></div><div class="btnrow"><button class="btn" type="button" onclick="startMatch('${id}',${ap},${fee},'${esc(host||'')}')" >CONFIRMAR E INICIAR</button><button class="btn secondary" type="button" onclick="configure('${id}')">VOLTAR</button></div>`);
 }
 
 function startMatch(id,ap,fee,host){
@@ -489,6 +547,7 @@ function buildAllMatchesMap(){
   if(h&&Array.isArray(h.players))matches.set(archiveId,h);
  }
  for(const [roomId,r] of Object.entries(rooms()||{})){
+  if(r&&r.mode==='meta'&&!r.metaCompleted)continue; // sala META ainda em andamento: resultados ficam ocultos até bater a meta
   const hist=Array.isArray(r?.history)?r.history:[];
   for(let i=0;i<hist.length;i++){
    const h=hist[i];
@@ -550,6 +609,7 @@ async function syncAllApResultsAndUsers(forceUsersSync=false){
  }
  if(window.__neoFirebase?.saveResult && _authUser){
   for(const [roomId,r] of Object.entries(rooms()||{})){
+   if(r&&r.mode==='meta'&&!r.metaCompleted)continue; // sala META ainda em andamento: não arquiva/registra até bater a meta
    const hist=Array.isArray(r?.history)?r.history:[];
    for(let i=0;i<hist.length;i++){
     const key=`${roomId}_${i+1}`;
@@ -585,6 +645,47 @@ async function notifyDiscordMatch(archiveId){
  }
 }
 
+// Enviado uma única vez, quando uma sala MODO META bate a meta: resumo com todas as rodadas acumuladas.
+// O Worker (Cloudflare) precisa reconhecer o campo "metaComplete" no corpo da requisição e montar a
+// mensagem/embed do Discord a partir de "summary" — isso fica do lado do Worker, fora deste arquivo.
+async function notifyDiscordMetaComplete(id,r){
+ try{
+  if(!MOD_NEO_DISCORD_WORKER_URL || MOD_NEO_DISCORD_WORKER_URL.includes("SEU-WORKER")){
+   console.warn("Discord: configure a URL do Cloudflare Worker no HTML.");
+   return;
+  }
+  const idToken=await window.__neoFirebase?.getIdToken?.();
+  if(!idToken)throw new Error("Sessão Firebase não encontrada.");
+  const rounds=(r.history||[]).filter(h=>!h.bankSettlement);
+  const wins=rounds.filter(h=>h.result==='WIN').length;
+  const noWins=rounds.filter(h=>h.result==='NO WIN').length;
+  const valueBreakdown={};
+  rounds.forEach(h=>{const key=formatPresetValue(Number(h.ap||0));valueBreakdown[key]=(valueBreakdown[key]||0)+1;});
+  const players=[...new Set([...(r.players||[]),...rounds.flatMap(h=>h.players||[])])].map(n=>({username:n,displayName:profileFor(n).name}));
+  const days=Math.max(1,Math.ceil((Number(r.metaCompletedAt||Date.now())-Number(r.created||Date.now()))/86400000));
+  const summary={code:r.code,size:r.size,target:r.metaTarget,finalBalance:r.bankBalance,totalRooms:rounds.length,wins,noWins,valueBreakdown,players,days,finishedAt:r.metaCompletedAt};
+  const response=await fetch(MOD_NEO_DISCORD_WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${idToken}`},body:JSON.stringify({metaComplete:true,roomId:id,summary})});
+  if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error(`Worker respondeu ${response.status}: ${detail}`);}
+  console.info("Notificação de meta concluída enviada ao Discord.");
+ }catch(error){
+  console.warn("Não foi possível enviar a notificação de meta concluída ao Discord:",error);
+ }
+}
+
+async function completeMetaIfReached(id){
+ let r=rooms()[id];
+ if(!r||r.mode!=='meta'||r.metaCompleted)return false;
+ if(Number(r.bankBalance||0)<Number(r.metaTarget||0))return false;
+ r={...r,metaCompleted:true,metaCompletedAt:Date.now()};
+ _roomsCache[id]=r;
+ _roomSnapshot[id]=JSON.parse(JSON.stringify(r));
+ try{await window.__neoFirebase?.saveRoom(id,r);}catch(e){console.error('Falha ao concluir meta:',e);}
+ await syncAllApResultsAndUsers(true);
+ await notifyDiscordMetaComplete(id,r);
+ toast('Meta atingida! Estatísticas liberadas no desempenho.','ok');
+ return true;
+}
+
 async function recordResult(id,result){
  let all=rooms(),r=all[id];
  if(!r||!me()||r.creator!==me().username||!r.current||r.status==='closed')return;
@@ -610,28 +711,15 @@ async function recordResult(id,result){
  }
  r.bankBalance=Number(r.bankBalance||0)+bankDelta;
  const roundNum=(r.history||[]).length+1;
- const archiveId=`${id}_${roundNum}`;
- const match={roomId:id,round:roundNum,result,total,ap:c.ap,fee:c.fee,host:!hadPreviousWin?c.host:null,players:[...r.players],shares,date:Date.now(),...(r.mode==='banca'?{mode:'banca',bankDelta,bankBalance:r.bankBalance}: {})};
-
- _apResultsCache=_apResultsCache||{};
- _apResultsCache[archiveId]=match;
+ const isMeta=r.mode==='meta';
+ const histEntry={result,total,ap:c.ap,fee:c.fee,host:!hadPreviousWin?c.host:null,players:[...r.players],shares,date:Date.now(),mode:r.mode,bankDelta,bankBalance:r.bankBalance};
 
  r.history=r.history||[];
- r.history.push({result,total,ap:c.ap,fee:c.fee,host:!hadPreviousWin?c.host:null,players:[...r.players],shares,date:match.date,...(r.mode==='banca'?{mode:'banca',bankDelta,bankBalance:r.bankBalance}: {})});
+ r.history.push(histEntry);
  r.current=null;
 
  _roomsCache[id]=r;
  _roomSnapshot[id]=JSON.parse(JSON.stringify(r));
-
- // Atualiza estatísticas locais imediatamente para que o ranking reflita o WIN/NO WIN na hora
- const matchesMap=buildAllMatchesMap();
- const u=users();
- for(const playerName of r.players){
-  if(u[playerName]){
-   u[playerName].stats=calcStatsFromMatches(playerName,matchesMap);
-  }
- }
- _usersCache=u;
 
  try{
   await window.__neoFirebase?.saveRoom(id,r);
@@ -640,16 +728,42 @@ async function recordResult(id,result){
   toast('Não foi possível salvar o resultado da partida na sala.');
  }
 
- let archived=false;
- try{
-  await window.__neoFirebase?.saveResult(archiveId,match);
-  archived=true;
- }catch(e){
-  console.warn('Aviso ao arquivar em apResults:',e);
+ let metaCompletedNow=false;
+ if(isMeta&&!r.metaCompleted){
+  // Enquanto a meta não é atingida: nada é arquivado em apResults, nada entra no DESEMPENHO
+  // e nenhuma notificação por partida é enviada ao Discord.
+  metaCompletedNow=await completeMetaIfReached(id);
+  r=rooms()[id]||r;
  }
- if(archived)notifyDiscordMatch(archiveId);
 
- await syncAllApResultsAndUsers(true);
+ if(!isMeta){
+  // Fluxo normal do MODO AP (BANCA): arquiva a rodada e atualiza estatísticas na hora.
+  const archiveId=`${id}_${roundNum}`;
+  _apResultsCache=_apResultsCache||{};
+  const archiveRecord={roomId:id,round:roundNum,...histEntry};
+  _apResultsCache[archiveId]=archiveRecord;
+
+  const matchesMap=buildAllMatchesMap();
+  const u=users();
+  for(const playerName of r.players){
+   if(u[playerName])u[playerName].stats=calcStatsFromMatches(playerName,matchesMap);
+  }
+  _usersCache=u;
+
+  let archived=false;
+  try{
+   await window.__neoFirebase?.saveResult(archiveId,archiveRecord);
+   archived=true;
+  }catch(e){
+   console.warn('Aviso ao arquivar em apResults:',e);
+  }
+  if(archived)notifyDiscordMatch(archiveId);
+
+  await syncAllApResultsAndUsers(true);
+ }
+ // Se for META e tiver acabado de bater a meta, completeMetaIfReached() já cuidou de
+ // arquivar todas as rodadas acumuladas, sincronizar o DESEMPENHO e notificar o Discord de uma vez.
+
  renderStats();
  renderMyRooms();
  openRoom(id);
